@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>WeatherEdge</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;color:#fff;font-family:'Barlow Condensed',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
+input,select,button{font-family:'Barlow Condensed',sans-serif}
+.wrap{width:100%;max-width:480px;padding:0 24px}
+#modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:100;align-items:center;justify-content:center;padding:20px}
+#modal-overlay.show{display:flex}
+#modal-box{background:#0d0d0d;border:2px solid #222;border-radius:12px;padding:24px;width:100%;max-width:380px}
+.inp{background:#111;border:2px solid #333;color:#fff;outline:none;font-family:'Barlow Condensed',sans-serif;font-weight:800;text-align:center;border-radius:6px}
+.sel{background:#111;border:2px solid #333;color:#fff;outline:none;font-family:'Barlow Condensed',sans-serif;font-weight:700;border-radius:6px;padding:5px 8px;font-size:13px;cursor:pointer}
+.mbtn{cursor:pointer;font-family:'Barlow Condensed',sans-serif;font-weight:700;letter-spacing:2px;border-radius:6px;border:1px solid #222;background:transparent;color:#555;padding:9px;font-size:11px}
+.thresh-grid{display:grid;grid-template-columns:80px 90px 1fr 1fr 1fr;gap:1px;background:#111;border-radius:8px;overflow:hidden}
+.tc{padding:10px 8px;text-align:center;background:#080808;cursor:pointer}
+.tc.he{background:rgba(0,255,136,.07)}
+.tg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+</style>
+</head>
+<body>
+
+<div id="modal-overlay">
+  <div id="modal-box">
+    <div id="mhdr" style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #1a1a1a"></div>
+    <div style="font-size:9px;color:#444;letter-spacing:2px;margin-bottom:6px">TRANCHE 1 · UP TO 75 CONTRACTS</div>
+    <div style="display:flex;gap:16px;margin-bottom:16px">
+      <div style="flex:1">
+        <div style="color:#00ff88;font-size:15px;font-weight:800;margin-bottom:6px;letter-spacing:1px">YES</div>
+        <input id="myes" class="inp" type="number" min="1" max="99" placeholder="¢" style="width:100%;padding:12px 8px;font-size:28px"/>
+        <div id="myedge" style="font-size:12px;font-weight:700;margin-top:5px"></div>
+      </div>
+      <div style="flex:1">
+        <div style="color:#ff5555;font-size:15px;font-weight:800;margin-bottom:6px;letter-spacing:1px">NO</div>
+        <input id="mno" class="inp" type="number" min="1" max="99" placeholder="¢" style="width:100%;padding:12px 8px;font-size:28px"/>
+        <div id="mnoedge" style="font-size:12px;font-weight:700;margin-top:5px"></div>
+      </div>
+    </div>
+    <div id="tprev" style="display:none;border-top:1px solid #1a1a1a;padding-top:12px;margin-bottom:16px">
+      <div style="font-size:9px;color:#444;letter-spacing:2px;margin-bottom:8px">AUTO PRICES · +6¢ PER TRANCHE</div>
+      <div id="tgrid" class="tg"></div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="mbtn" style="flex:1" onclick="clearModal()">CLEAR</button>
+      <button class="mbtn" style="flex:1" onclick="closeModal()">CANCEL</button>
+      <button class="mbtn" style="flex:2;background:#00ff88;border:none;color:#000;font-weight:800;font-size:13px" onclick="saveModal()">SAVE ↵</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" style="padding-top:20px">
+  <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #111;padding-bottom:16px">
+    <div style="font-size:28px;font-weight:800;letter-spacing:2px"><span>WEATHER</span><span style="color:#00ff88">EDGE</span></div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="font-size:10px;font-weight:700;letter-spacing:2px;color:#444">STAKE $</span>
+      <input id="stk" class="inp" type="number" min="1" placeholder="0" style="width:58px;padding:5px 6px;font-size:16px;border-color:#222" oninput="render()"/>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" style="padding-top:28px;display:flex;flex-direction:column;align-items:center">
+  <div style="font-size:10px;font-weight:700;letter-spacing:3px;color:#444;margin-bottom:12px">TOMORROW'S FORECAST HIGH</div>
+  <input id="fci" class="inp" type="number" placeholder="°F" style="width:160px;padding:18px 12px;font-size:48px;border-color:#222;color:#444;border-width:3px;border-radius:12px" oninput="onFC()"/>
+  <div id="fchint" style="display:none;font-size:11px;color:#333;margin-top:10px;letter-spacing:1px">tap a threshold below to enter prices</div>
+  <div id="sunnybanner" style="display:none;margin-top:10px;background:#0d0d00;border:1px solid rgba(51,51,0,.3);border-radius:6px;padding:10px 14px;font-size:14px;font-weight:800;letter-spacing:1px;text-align:center">
+    ☀️ Clear &amp; sunny all day? Actual high may run 2–4°F above forecast
+  </div>
+  <div id="timebanner" style="margin-top:10px;width:100%"></div>
+</div>
+
+<div class="wrap" style="margin-top:20px">
+  <button onclick="toggleAdj()" id="adjbtn" style="background:transparent;border:1px solid #1a1a1a;color:#444;padding:7px 14px;font-size:10px;font-weight:700;letter-spacing:2px;cursor:pointer;border-radius:6px;width:100%;text-align:left">▼ ADJUSTMENTS</button>
+  <div id="adjpanel" style="display:none;background:#080808;border:1px solid #1a1a1a;border-radius:8px;padding:16px;margin-top:4px">
+    <div style="font-size:9px;letter-spacing:3px;color:#444;margin-bottom:6px">CITY / STATION</div>
+    <select id="stsel" class="sel" style="width:100%" onchange="onSt()">
+      <option value="">— none —</option>
+      <option value="KATL">Atlanta (KATL)</option><option value="KAUS">Austin (KAUS)</option>
+      <option value="KBOS">Boston (KBOS)</option><option value="KCLT">Charlotte (KCLT)</option>
+      <option value="KMDW">Chicago (KMDW)</option><option value="KDFW">Dallas (KDFW)</option>
+      <option value="KBKF">Denver (KBKF)</option><option value="KDTW">Detroit (KDTW)</option>
+      <option value="KHOU">Houston (KHOU)</option><option value="KJAX">Jacksonville (KJAX)</option>
+      <option value="KLAS">Las Vegas (KLAS)</option><option value="KLAX">Los Angeles (KLAX)</option>
+      <option value="KMIA">Miami (KMIA)</option><option value="KMSP">Minneapolis (KMSP)</option>
+      <option value="KBNA">Nashville (KBNA)</option><option value="KLGA">New York (KLGA)</option>
+      <option value="KOKC">Oklahoma City (KOKC)</option><option value="KPHL">Philadelphia (KPHL)</option>
+      <option value="KPHX">Phoenix (KPHX)</option><option value="KSAT">San Antonio (KSAT)</option>
+      <option value="KSFO">San Francisco (KSFO)</option><option value="KSEA">Seattle (KSEA)</option>
+      <option value="KDCA">Washington DC (KDCA)</option>
+    </select>
+    <div id="biasinfo" style="display:none;font-size:10px;color:#555;margin-top:5px"></div>
+    <div id="wulink" style="display:none;margin-top:8px"></div>
+    <div id="adjsum" style="display:none;border-top:1px solid #1a1a1a;padding-top:12px;margin-top:12px;font-size:12px"></div>
+  </div>
+</div>
+
+<div id="bbsec" class="wrap" style="padding-top:24px;display:none">
+  <div style="font-size:10px;font-weight:800;letter-spacing:3px;color:#555;margin-bottom:10px">🔥 BEST BET</div>
+  <div id="bblist"></div>
+</div>
+
+<div id="tsec" class="wrap" style="padding-top:24px;display:none">
+  <div id="ttitle" style="font-size:10px;font-weight:800;letter-spacing:3px;color:#555;margin-bottom:10px">THRESHOLDS</div>
+  <div class="thresh-grid" id="tgrd"></div>
+</div>
+
+<div style="font-size:8px;color:#111;letter-spacing:2px;padding:32px 0 24px;text-align:center">CALIBRATED 2025-03-02→2026-03-02 · 365D · WIND+BIAS ADJ · NOT FINANCIAL ADVICE</div>
+
+<script>
+const MIN_EDGE=12, MAX_C=75;
+const BIAS={KATL:.44,KAUS:.82,KBKF:0,KBNA:0,KBOS:.72,KCLT:0,KDCA:1.18,KDFW:.12,KDTW:0,KHOU:0,KJAX:1,KLAS:0,KLAX:.33,KLGA:1,KMDW:.42,KMIA:.6,KMSP:1.16,KOKC:.79,KPHL:.7,KPHX:0,KSAT:0,KSEA:0,KSFO:1.25};
+let fc=null,st='',prices={},stake=0,mThresh=null,showAdj=false;
+
+function prob(thresh,fc){
+  if(fc==null)return null;
+  const d=fc-thresh;
+  if(d>=8)return 99;if(d>=5)return 96;if(d>=3)return 86;if(d>=1)return 66;
+  if(d>=0)return 44;if(d>=-2)return 24;if(d>=-4)return 9;if(d>=-6)return 3;if(d>=-9)return 1;return 0;
+}
+function bias(s){return Math.max(BIAS[s]||0,0);}
+function eff(){return fc==null?null:fc+(st?bias(st):0);}
+function thresholds(f){const c=Math.round(f);return Array.from({length:11},(_,i)=>c+5-i).filter(t=>t>=20&&t<=115);}
+
+function calcSplit(s,pa,pr){
+  const sk=parseFloat(s);if(!sk||sk<=0||!pa[0])return null;
+  const N=7,cc=Array(N).fill(0),sp=Array(N).fill(0);let rem=sk;
+  for(let i=0;i<N;i++){const p=pa[i];if(!p||rem<=0)break;cc[i]=Math.min(Math.floor(rem/(p/100)),MAX_C);sp[i]=+(cc[i]*(p/100)).toFixed(2);rem=+(rem-sp[i]).toFixed(2);}
+  const totC=cc.reduce((a,b)=>a+b,0),totS=+sp.reduce((a,b)=>a+b,0).toFixed(2);
+  const avgP=totC>0?+((totS/totC)*100).toFixed(1):0,avgE=pr!=null?+(pr-avgP).toFixed(1):null;
+  function mxC(fC,aP,pN){if(pr==null||!pN||fC<=0)return null;const mx=pr-MIN_EDGE,dn=pN-mx;if(dn<=0)return 0;const nu=fC*(mx-aP);if(nu<=0)return 0;return Math.min(Math.floor(nu/dn),MAX_C);}
+  const ra=Array(N).fill(0);let rC=0,rW=0;
+  for(let i=0;i<N;i++){rC+=cc[i];rW+=cc[i]*(pa[i]||0);ra[i]=rC>0?rW/rC:0;}
+  const mC=Array(N).fill(null);
+  for(let i=1;i<N;i++){const pC=cc.slice(0,i).reduce((a,b)=>a+b,0);mC[i]=mxC(pC,ra[i-1],pa[i]);}
+  let maxSt=null;
+  if(pr!=null){let last=0;for(let i=N-1;i>=0;i--){if(pa[i]){last=i;break;}}let ms=sp.slice(0,last).reduce((a,b)=>a+b,0);const uC=mC[last]!=null?Math.min(mC[last],MAX_C):cc[last];ms+=uC*(pa[last]/100);maxSt=+ms.toFixed(2);}
+  return{cc,sp,totC,totS,avgP,avgE,mC,maxSt,over:avgE!=null&&avgE<MIN_EDGE};
+}
+
+function timeBanner(){
+  const now=new Date(),h=now.getHours(),m=now.getMinutes(),tot=h*60+m;
+  const ts=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true});
+  if(tot>=390&&tot<540)return`<div style="background:#001a08;border:2px solid rgba(0,255,136,.4);border-radius:8px;padding:10px 14px;text-align:center"><div style="font-size:14px;font-weight:800;color:#00ff88;letter-spacing:2px">✅ PRIME BETTING WINDOW</div><div style="font-size:11px;color:rgba(0,255,136,.47);letter-spacing:1px">6:30 AM – 9:00 AM · Best forecast accuracy &amp; contract pricing</div><div style="font-size:10px;color:#444;margin-top:2px">${ts}</div></div>`;
+  if(tot<390)return`<div style="background:#0d0d00;border:1px solid rgba(255,255,0,.2);border-radius:8px;padding:10px 14px;text-align:center"><div style="font-size:13px;font-weight:800;color:#ffff44;letter-spacing:2px">⏳ TOO EARLY</div><div style="font-size:11px;color:rgba(255,255,68,.4);letter-spacing:1px">Wait until 6:30 AM for best forecast &amp; pricing</div><div style="font-size:10px;color:#444;margin-top:2px">${ts}</div></div>`;
+  if(h>=11&&h<19)return`<div style="background:#1a1000;border:1px solid rgba(255,170,0,.33);border-radius:8px;padding:10px 14px;text-align:center"><div style="font-size:13px;font-weight:800;color:#ffaa00;letter-spacing:2px">⚠️ LATE BET — PROCEED WITH CAUTION</div><div style="font-size:11px;color:rgba(255,170,0,.47);letter-spacing:1px">Forecast data may be stale · Prime window was 6:30–9:00 AM</div><div style="font-size:10px;color:#444;margin-top:2px">${ts}</div></div>`;
+  if(h>=19)return`<div style="background:#001a08;border:1px solid rgba(0,255,136,.2);border-radius:8px;padding:10px 14px;text-align:center"><div style="font-size:13px;font-weight:800;color:#00ff88;letter-spacing:2px">🌙 EVENING SESSION</div><div style="font-size:11px;color:rgba(0,255,136,.4);letter-spacing:1px">Betting next day's forecast · Prime window opens at 6:30 AM</div><div style="font-size:10px;color:#444;margin-top:2px">${ts}</div></div>`;
+  return`<div style="background:#0d0800;border:1px solid rgba(255,153,0,.2);border-radius:8px;padding:10px 14px;text-align:center"><div style="font-size:13px;font-weight:800;color:#ff9900;letter-spacing:2px">⚠️ OUTSIDE PRIME WINDOW</div><div style="font-size:11px;color:rgba(255,153,0,.4);letter-spacing:1px">Prime window is 6:30–9:00 AM · Proceed with caution</div><div style="font-size:10px;color:#444;margin-top:2px">${ts}</div></div>`;
+}
+
+function onFC(){const v=parseFloat(document.getElementById('fci').value);fc=isNaN(v)?null:v;prices={};render();}
+function onSt(){st=document.getElementById('stsel').value;render();}
+function toggleAdj(){showAdj=!showAdj;document.getElementById('adjpanel').style.display=showAdj?'block':'none';}
+
+function render(){
+  stake=parseFloat(document.getElementById('stk').value)||0;
+  const ef=eff(),b=bias(st),adj=ef!=null&&fc!=null?+(ef-fc).toFixed(1):0;
+  const fci=document.getElementById('fci');
+  if(fc!=null){fci.style.borderColor='rgba(0,255,136,.38)';fci.style.color='#00ff88';}
+  else{fci.style.borderColor='#222';fci.style.color='#444';}
+  document.getElementById('fchint').style.display=fc!=null?'block':'none';
+  document.getElementById('sunnybanner').style.display=fc!=null?'block':'none';
+  document.getElementById('timebanner').innerHTML=timeBanner();
+  // Adj btn
+  document.getElementById('adjbtn').innerHTML=(showAdj?'▲':'▼')+' ADJUSTMENTS'+(st?` <span style="margin-left:10px;color:${adj>0?'#44ffaa':adj<0?'#ff9944':'#555'}">${st}${adj!==0?' · ADJ '+(adj>0?'+':'')+adj+'°F':''}</span>`:'');
+  // Station info
+  const bi=document.getElementById('biasinfo'),wu=document.getElementById('wulink'),as=document.getElementById('adjsum');
+  if(st){
+    bi.style.display='block';
+    bi.innerHTML=`GFS bias: <span style="color:${b>0?'#44ffaa':'#555'}">${b>0?'+'+b.toFixed(2)+'°F':'negative — not applied'}</span> <span style="color:#333;margin-left:6px">${b>0?'GFS runs HOT — forecast adjusted UP':'no adjustment'}</span>`;
+    wu.style.display='block';
+    wu.innerHTML=`<a href="https://www.wunderground.com/weather/${st}" target="_blank" style="display:block;background:#0a1a2a;border:1px solid #1a4a6a;border-radius:6px;padding:7px 12px;font-size:11px;color:#4a9eff;font-weight:700;letter-spacing:2px;text-decoration:none;text-align:center">🌤 VIEW ${st} ON WEATHER UNDERGROUND ↗</a>`;
+    if(fc!=null&&ef!=null){as.style.display='block';as.innerHTML=`<div style="display:flex;justify-content:space-between;color:#555"><span>Raw forecast</span><span style="color:#fff">${fc}°F</span></div><div style="display:flex;justify-content:space-between;color:#555;margin-top:4px"><span>Station bias</span><span style="color:${b>0?'#44ffaa':'#ff9944'}">${b>0?'+':''}${b.toFixed(2)}°F</span></div><div style="display:flex;justify-content:space-between;border-top:1px solid #1a1a1a;margin-top:8px;padding-top:8px"><span style="color:#00ff88;font-weight:800">ADJUSTED FORECAST</span><span style="color:#00ff88;font-weight:800;font-size:16px">${ef.toFixed(1)}°F</span></div>`;}
+    else as.style.display='none';
+  }else{bi.style.display='none';wu.style.display='none';as.style.display='none';}
+
+  const ts=document.getElementById('tsec'),tg=document.getElementById('tgrd');
+  if(ef==null){ts.style.display='none';document.getElementById('bbsec').style.display='none';return;}
+  ts.style.display='block';
+  document.getElementById('ttitle').innerHTML=`THRESHOLDS${adj!==0?` <span style="color:${adj<0?'#ff9944':'#44ffaa'};font-size:9px">USING ADJ ${ef.toFixed(1)}°F</span>`:''}`;
+
+  const ths=thresholds(ef);
+  let gh=['THRESH','PROB','YES ¢','NO ¢','EDGE'].map(h=>`<div style="background:#0a0a0a;padding:6px 8px;font-size:8px;color:#333;font-weight:700;letter-spacing:2px;text-align:center">${h}</div>`).join('');
+  const edges=[];
+
+  for(const thresh of ths){
+    const yp=prob(thresh,ef);if(yp==null)continue;
+    const np=100-yp,pr=prices[thresh]||{};
+    const my=pr.yes??null,mn=pr.no??null;
+    const ey=my!=null?yp-my:null,en=mn!=null?np-mn:null;
+    const yg=ey!=null&&ey>=MIN_EDGE,ng=en!=null&&en>=MIN_EDGE;
+    const he=yg||ng,hp=my!=null||mn!=null;
+    const bg=he?'rgba(0,255,136,.07)':'#080808';
+    gh+=`<div class="tc${he?' he':''}" onclick="openModal(${thresh})" style="font-size:15px;font-weight:800;color:${he?'#fff':hp?'#888':'#444'}">&gt;${thresh}°F</div>`;
+    gh+=`<div class="tc${he?' he':''}" onclick="openModal(${thresh})" style="font-size:11px;line-height:1.6"><div style="color:#00ff88">Y:${yp}%</div><div style="color:#ff5555">N:${np}%</div></div>`;
+    gh+=`<div class="tc${he?' he':''}" onclick="openModal(${thresh})" style="font-size:14px;font-weight:800;color:${yg?'#00ff88':my!=null?'#777':'#222'}${yg?';border:1px solid rgba(0,255,136,.25)':''}">${my!=null?my+'¢':'—'}</div>`;
+    gh+=`<div class="tc${he?' he':''}" onclick="openModal(${thresh})" style="font-size:14px;font-weight:800;color:${ng?'#00ff88':mn!=null?'#777':'#222'}${ng?';border:1px solid rgba(0,255,136,.25)':''}">${mn!=null?mn+'¢':'—'}</div>`;
+    let eh='';
+    if(ey!=null)eh+=`<div style="color:${ey>25?'#ff9900':yg?'#00ff88':ey>0?'#555':'#333'};font-weight:${yg?700:400}">${ey>25?'⚠️Y+'+Math.round(ey)+'%':yg?'✅Y+'+Math.round(ey)+'%':'Y'+(ey>0?'+':'')+Math.round(ey)+'%'}</div>`;
+    if(en!=null)eh+=`<div style="color:${en>25?'#ff9900':ng?'#00ff88':en>0?'#555':'#333'};font-weight:${ng?700:400}">${en>25?'⚠️N+'+Math.round(en)+'%':ng?'✅N+'+Math.round(en)+'%':'N'+(en>0?'+':'')+Math.round(en)+'%'}</div>`;
+    if(!hp)eh=`<span style="font-size:9px;color:#1a1a1a">tap</span>`;
+    gh+=`<div class="tc${he?' he':''}" onclick="openModal(${thresh})" style="font-size:11px;line-height:1.6;text-align:center">${eh}</div>`;
+    if(my!=null&&yg){const pa=[my,pr.yes2,pr.yes3,pr.yes4,pr.yes5,pr.yes6,pr.yes7];edges.push({side:'YES',thresh,prob:yp,market:my,edge:+(yp-my).toFixed(1),pa,sp:calcSplit(stake,pa,yp)});}
+    if(mn!=null&&ng){const pa=[mn,pr.no2,pr.no3,pr.no4,pr.no5,pr.no6,pr.no7];edges.push({side:'NO',thresh,prob:np,market:mn,edge:+(np-mn).toFixed(1),pa,sp:calcSplit(stake,pa,np)});}
+  }
+  tg.innerHTML=gh;
+  edges.sort((a,b)=>b.edge-a.edge);
+
+  const bb=document.getElementById('bbsec'),bbl=document.getElementById('bblist');
+  if(!edges.length){bb.style.display='none';return;}
+  bb.style.display='block';
+  bbl.innerHTML=edges.map(r=>{
+    const susp=r.edge>25,col=susp?'#ff9900':r.edge>=15?'#ffe040':'#60b0ff',sp=r.sp;
+    let tr='';
+    if(sp)sp.cc.forEach((c,i)=>{if(c>0)tr+=`<div style="font-size:11px;color:rgba(200,200,200,${0.7-i*.08});margin-top:2px">T${i+1}: ${c}c @ ${r.pa[i]}¢</div>`;});
+    let sb='';
+    if(sp){
+      let cr='';sp.cc.forEach((c,i)=>{if(c>0)cr+=`<div>T${i+1}: <span style="color:#fff;font-weight:800">${c}c</span> @ ${r.pa[i]}¢ = <span style="color:rgba(0,255,136,${.9-i*.1});font-weight:800">$${(c*(r.pa[i]||0)/100).toFixed(2)}</span></div>`;});
+      const win=(sp.totC*(1-sp.avgP/100)-sp.totC*.02).toFixed(2);
+      const roi=sp.totS>0?(((sp.totC*(1-sp.avgP/100)-sp.totC*.02)/sp.totS)*100).toFixed(0):0;
+      let mg='';if(sp.over){for(let i=6;i>=1;i--){if(sp.cc[i]>0&&sp.mC[i]!=null){mg=`<div style="color:#ff9900;font-size:12px;font-weight:800;margin-top:2px">Max T${i+1}: <span style="color:#fff">${sp.mC[i]}c</span> to stay at 12% edge</div>`;break;}}}
+      sb=`<div style="background:${sp.over?'#1a0000':'#001a08'};border:1px solid ${sp.over?'rgba(255,85,85,.27)':'rgba(0,255,136,.2)'};border-radius:6px;padding:10px 12px;font-size:11px;letter-spacing:1px;display:flex;flex-direction:column;gap:4px">
+        <div style="color:${sp.over?'#ff5555':'#00ff88'}">${sp.over?'⛔ AVG EDGE BELOW 12%':'✅ AVG EDGE SAFE'}</div>
+        <div style="color:#555;display:flex;flex-direction:column;gap:2px">${cr}
+          <div style="border-top:1px solid #1a1a1a;padding-top:3px;margin-top:2px">TOTAL: <span style="color:#fff;font-weight:800">${sp.totC}c</span> = <span style="color:#ff9900;font-weight:800">$${sp.totS}</span></div>
+          <div style="border-top:1px solid #1a1a1a;padding-top:6px;margin-top:2px;display:flex;justify-content:space-between">
+            <div>AVG <span style="color:#fff;font-weight:800">${sp.avgP}¢</span></div>
+            <div>WIN <span style="color:#00ff88;font-weight:800">$${win}</span></div>
+            <div>ROI <span style="color:#00ff88;font-weight:800">${roi}%</span></div>
+          </div>
+        </div>${mg}${sp.maxSt!=null?`<div style="color:#666;font-size:10px;margin-top:2px">MAX STAKE: <span style="color:${sp.over?'#ff9900':'rgba(0,255,136,.6)'};font-weight:800">$${sp.maxSt}</span></div>`:''}
+      </div>`;
+    }
+    const spbox=susp?`<div style="background:#1a0800;border:2px solid rgba(255,153,0,.4);border-radius:6px;padding:10px 12px;font-size:11px;color:#ff9900;letter-spacing:1px;display:flex;flex-direction:column;gap:6px">
+      <div style="font-size:13px;font-weight:800;letter-spacing:2px">⚠️ EDGE OVER 25% — LIKELY MARKET MISPRICING</div>
+      <div style="background:#2a1000;border:1px solid rgba(255,153,0,.27);border-radius:5px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:11px;color:#ff7700">MAX STAKE AT THIS EDGE</span><span style="font-size:20px;font-weight:800;color:#fff">$250.00</span>
+      </div>
+      <div style="color:rgba(255,119,0,.6);font-size:10px">Edge &gt;25% signals mispriced market — cap at $250 regardless of stake setting</div>
+      <div style="color:rgba(255,119,0,.4);font-size:10px">☀️ Check sky conditions — sunny day can push temps 2–4°F above forecast</div>
+    </div>`:'';
+    return`<div style="border-left:3px solid ${col};background:#080808;border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:22px;font-weight:800"><span style="color:${r.side==='YES'?'#00ff88':'#ff5555'}">${r.side} </span>&gt;${r.thresh}°F</div>
+          ${sp?tr+`<div style="font-size:11px;color:#333;margin-top:2px">AVG: ${sp.avgP}¢ · prob ${r.prob}%</div>`:`<div style="font-size:11px;color:#666;margin-top:2px">@ ${r.market}¢ · prob ${r.prob}%</div>`}
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:22px;font-weight:800;color:${sp&&sp.over?'#ff5555':col}">${sp?'+'+sp.avgE+'%':'+'+r.edge+'%'}${sp?'<div style="font-size:9px;color:#444;font-weight:400">AVG EDGE</div>':''}</div>
+          <div style="font-size:15px;font-weight:800;color:${sp?'#00ff88':'#fff'}">${sp?sp.totC+'c total':''}</div>
+        </div>
+      </div>${sb}${spbox}
+    </div>`;
+  }).join('');
+}
+
+function openModal(thresh){
+  mThresh=thresh;
+  const ef=eff(),pr=prices[thresh]||{};
+  const yp=prob(thresh,ef),np=yp!=null?100-yp:null;
+  const adj=ef!=null&&fc!=null?+(ef-fc).toFixed(1):0;
+  document.getElementById('mhdr').innerHTML=`<div style="font-size:11px;color:#444;letter-spacing:2px;margin-bottom:2px">RAW ${fc}°F${adj!==0?` <span style="color:${adj<0?'#ff9944':'#44ffaa'}">ADJ ${ef.toFixed(1)}°F (${adj>0?'+':''}${adj}°F)</span>`:''}</div><div style="font-size:40px;font-weight:800;line-height:1">&gt;${thresh}°F</div>${yp!=null?`<div style="font-size:12px;color:#666;margin-top:6px"><span style="color:#00ff88">YES ${yp}%</span> &nbsp;·&nbsp; <span style="color:#ff5555">NO ${np}%</span></div>`:''}`;
+  document.getElementById('myes').value=pr.yes??'';
+  document.getElementById('mno').value=pr.no??'';
+  updMEdge();
+  document.getElementById('modal-overlay').classList.add('show');
+  setTimeout(()=>document.getElementById('myes').focus(),60);
+}
+
+function updMEdge(){
+  const ef=eff(),yp=prob(mThresh,ef),np=yp!=null?100-yp:null;
+  const yv=parseFloat(document.getElementById('myes').value),nv=parseFloat(document.getElementById('mno').value);
+  const ye=!isNaN(yv)&&yp!=null?yp-yv:null,ne=!isNaN(nv)&&np!=null?np-nv:null;
+  document.getElementById('myedge').innerHTML=ye!=null?(ye>=MIN_EDGE?`<span style="color:#00ff88">✅ +${Math.round(ye)}% EDGE</span>`:`<span style="color:#555">${ye>0?'+':''}${Math.round(ye)}%</span>`):'';
+  document.getElementById('mnoedge').innerHTML=ne!=null?(ne>=MIN_EDGE?`<span style="color:#00ff88">✅ +${Math.round(ne)}% EDGE</span>`:`<span style="color:#555">${ne>0?'+':''}${Math.round(ne)}%</span>`):'';
+  const yv2=parseFloat(document.getElementById('myes').value),nv2=parseFloat(document.getElementById('mno').value);
+  const hY=!isNaN(yv2),hN=!isNaN(nv2);
+  const tp=document.getElementById('tprev');
+  if(!hY&&!hN){tp.style.display='none';return;}
+  tp.style.display='block';
+  let h='';
+  ['YES','NO'].forEach(side=>{
+    const base=side==='YES'?yv2:nv2,has=side==='YES'?hY:hN;
+    if(!has)return;
+    [2,3,4,5,6,7].forEach(t=>{
+      const val=Math.min(base+(t-1)*6,99);
+      const al=Math.max(16,110-t*12).toString(16).padStart(2,'0');
+      const clr=side==='YES'?'#00ff88'+al:'#ff5555'+al;
+      h+=`<div style="background:#0a0a0a;border:1px solid #1a1a1a;border-radius:6px;padding:6px 4px;text-align:center"><div style="font-size:8px;color:${clr};font-weight:800;letter-spacing:1px;margin-bottom:2px">${side} T${t}</div><div style="font-size:17px;font-weight:800;color:#333">${val}¢</div></div>`;
+    });
+  });
+  document.getElementById('tgrid').innerHTML=h;
+}
+
+function saveModal(){
+  if(mThresh==null)return;
+  const y=parseFloat(document.getElementById('myes').value)||null;
+  const n=parseFloat(document.getElementById('mno').value)||null;
+  prices[mThresh]={yes:y,no:n,yes2:y!=null?Math.min(y+6,99):null,no2:n!=null?Math.min(n+6,99):null,yes3:y!=null?Math.min(y+12,99):null,no3:n!=null?Math.min(n+12,99):null,yes4:y!=null?Math.min(y+18,99):null,no4:n!=null?Math.min(n+18,99):null,yes5:y!=null?Math.min(y+24,99):null,no5:n!=null?Math.min(n+24,99):null,yes6:y!=null?Math.min(y+30,99):null,no6:n!=null?Math.min(n+30,99):null,yes7:y!=null?Math.min(y+36,99):null,no7:n!=null?Math.min(n+36,99):null};
+  closeModal();render();
+}
+function clearModal(){if(mThresh==null)return;prices[mThresh]={yes:null,no:null};closeModal();render();}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('show');mThresh=null;}
+
+document.getElementById('modal-overlay').addEventListener('click',function(e){if(e.target===this)saveModal();});
+document.getElementById('myes').addEventListener('input',updMEdge);
+document.getElementById('mno').addEventListener('input',updMEdge);
+document.getElementById('myes').addEventListener('keydown',e=>{if(e.key==='Enter')saveModal();if(e.key==='Tab'){e.preventDefault();document.getElementById('mno').focus();}});
+document.getElementById('mno').addEventListener('keydown',e=>{if(e.key==='Enter')saveModal();});
+
+render();
+setInterval(()=>{document.getElementById('timebanner').innerHTML=timeBanner();},60000);
+</script>
+</body>
+</html>
